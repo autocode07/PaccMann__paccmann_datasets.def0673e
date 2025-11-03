@@ -247,14 +247,9 @@ class NotKekulize(Transform):
 class Augment(Transform):
     """Augment a SMILES string, according to Bjerrum (2017)."""
 
-    def __init__(
-        self,
-        kekule_smiles=False,
-        all_bonds_explicit=False,
-        all_hs_explicit=False
-    ) -> None:
+    def __init__(self, kekule_smiles=False, all_bonds_explicit=False,
+        all_hs_explicit=False) ->None:
         """ NOTE:  These parameter need to be passed down to the enumerator."""
-
         self.kekule_smiles = kekule_smiles
         self.all_bonds_explicit = all_bonds_explicit
         self.all_hs_explicit = all_hs_explicit

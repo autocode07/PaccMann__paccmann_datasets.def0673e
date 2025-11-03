@@ -30,29 +30,14 @@ class _CsvEagerDataset(_CsvDataset):
             self, filepath, feature_list=feature_list, **kwargs
         )
 
-    def setup_dataset(self) -> None:
+    def setup_dataset(self) ->None:
         """Setup the dataset."""
-        self.df = self.feature_fn(pd.read_csv(self.filepath, **self.kwargs))
-        self.min_max_scaler.fit(self.df.values)
-        self.standardizer.fit(self.df.values)
-        self.sample_to_index_mapping = {
-            sample: index
-            for index, sample in enumerate(self.df.index.tolist())
-        }
-        self.index_to_sample_mapping = {
-            index: sample
-            for sample, index in self.sample_to_index_mapping.items()
-        }
-        self.feature_list = self.df.columns.tolist()
-        self.feature_mapping = pd.Series(
-            OrderedDict(
-                [
-                    (feature, index)
-                    for index, feature in enumerate(self.feature_list)
-                ]
-            )
-        )
-        self.feature_fn = lambda df: df[self.feature_list]
+        # Read the entire CSV file into memory
+        self.df = pd.read_csv(self.filepath, **self.kwargs)
+    
+        # If feature_list is provided, select only those columns
+        if self.feature_list is not None:
+            self.df = self.df[self.feature_list]
 
     def __len__(self) -> int:
         """Total number of samples."""

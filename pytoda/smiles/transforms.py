@@ -64,8 +64,12 @@ class LeftPadding(Transform):
         Returns:
             Indexes: left padded indexes representation.
         """
-        return (self.padding_length -
-                len(token_indexes)) * [self.padding_index] + token_indexes
+        padding_needed = self.padding_length - len(token_indexes)
+        if padding_needed > 0:
+            padding = [self.padding_index] * padding_needed
+            return padding + token_indexes
+        else:
+            return token_indexes
 
 
 class ToTensor(Transform):

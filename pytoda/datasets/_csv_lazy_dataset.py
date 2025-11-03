@@ -43,34 +43,21 @@ class _CsvLazyDataset(_CacheDataset, _CsvDataset):
 
     def setup_dataset(self) -> None:
         """Setup the dataset."""
-        self.sample_to_index_mapping = {}
-        index = 0
-        for chunk in pd.read_csv(
-            self.filepath, chunksize=self.chunk_size, **self.kwargs
-        ):
-            chunk = self.feature_fn(chunk)
-            self.min_max_scaler.partial_fit(chunk.values)
-            self.standardizer.partial_fit(chunk.values)
-            for row_index, row in chunk.iterrows():
-                self.cache[index] = row.values
-                self.sample_to_index_mapping[row_index] = index
-                index += 1
-        self.index_to_sample_mapping = {
-            index: sample
-            for sample, index in self.sample_to_index_mapping.items()
-        }
-        self.number_of_samples = len(self.sample_to_index_mapping)
-        self.feature_list = chunk.columns.tolist()
-        self.feature_mapping = pd.Series(
-            OrderedDict(
-                [
-                    (feature, index)
-                    for index, feature in enumerate(self.feature_list)
-                ]
-            )
+        # Count total number of samples by reading CSV in chunks
+        self.number_of_samples = 0
+    
+        # Read CSV in chunks to count total rows without loading all data
+        chunk_reader = pd.read_csv(
+            self.filepath, 
+            chunksize=self.chunk_size,
+            **self.kwargs
         )
-        self.feature_fn = lambda sample: sample[self.feature_mapping[
-            self.feature_list].values]
+    
+        for chunk in chunk_reader:
+            self.number_of_samples += len(chunk)
+    
+        # Initialize cache with the total number of samples
+        self.setup_cache(self.number_of_samples)
 
     def __len__(self) -> int:
         """Total number of samples."""

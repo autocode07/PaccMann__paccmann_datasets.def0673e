@@ -287,7 +287,7 @@ class Augment(Transform):
         )
 
 
-class AugmentTensor(Transform):
+class AugmentTensor():
     """
     Augment a SMILES (represented as a Tensor) according to Bjerrum (2017).
     """

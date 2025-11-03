@@ -71,7 +71,7 @@ class LeftPadding(Transform):
 class ToTensor(Transform):
     """Transform token indexes to torch tensor."""
 
-    def __init__(self, device, dtype=torch.short) -> None:
+    def __init__(self, device, dtype=torch.short) ->None:
         """
         Initialize a token indexes to tensor object.
 
@@ -80,8 +80,8 @@ class ToTensor(Transform):
             device (torch.device): device where the tensors are stored.
             Defaults to gpu, if available.
         """
-        self.dtype = torch.short
         self.device = device
+        self.dtype = dtype
 
     def __call__(self, token_indexes: Indexes) -> torch.Tensor:
         """

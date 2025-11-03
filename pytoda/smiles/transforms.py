@@ -117,19 +117,6 @@ class RemoveIsomery(Transform):
         self.bonddir = bonddir
         self.chirality = chirality
 
-        if not self.bonddir and not self.chirality:
-            self._call_fn = lambda smiles: smiles
-        elif self.bonddir and not self.chirality:
-            self.updates = str.maketrans(self.bond_dict)
-            self._call_fn = self._isomery_call_fn
-        elif self.chirality and not self.bonddir:
-            self.updates = str.maketrans(self.chirality_dict)
-            self._call_fn = self._isomery_call_fn
-        else:
-            self._call_fn = lambda smiles: Chem.MolToSmiles(
-                Chem.MolFromSmiles(smiles), isomericSmiles=False
-            )
-
     def _isomery_call_fn(self, smiles: str) -> str:
         """
         Remove the stereoinfo of the SMILES. That can either be the removal of

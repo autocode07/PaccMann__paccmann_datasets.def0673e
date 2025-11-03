@@ -16,18 +16,11 @@ class _TableDataset(Dataset):
     data loading policies.
     """
 
-    def __init__(
-        self,
-        filepaths: FileList,
-        feature_list: FeatureList = None,
-        standardize: bool = True,
-        min_max: bool = False,
-        processing_parameters: dict = {},
-        dtype: torch.dtype = torch.float,
-        device: torch.device = torch.
-        device('cuda' if torch.cuda.is_available() else 'cpu'),
-        **kwargs
-    ) -> None:
+    def __init__(self, filepaths: FileList, feature_list: FeatureList=None,
+        standardize: bool=True, min_max: bool=False, processing_parameters:
+        dict={}, dtype: torch.dtype=torch.float, device: torch.device=torch
+        .device('cuda' if torch.cuda.is_available() else 'cpu'), **kwargs
+        ) ->None:
         """
         Initialize a table dataset.
 
@@ -43,104 +36,87 @@ class _TableDataset(Dataset):
                 Defaults to gpu, if available.
             kwargs (dict): additional parameters for pd.read_csv.
         """
-        Dataset.__init__(self)
-        self.processing = {}
         self.filepaths = filepaths
         self.feature_list = feature_list
-        if self.feature_list is not None:
-            # NOTE: important to guarantee feature order preservation when
-            # multiple datasets are passed
-            self.feature_ordering = {
-                feature: index
-                for index, feature in enumerate(self.feature_list)
-            }
-        else:
-            self.feature_ordering = None
         self.standardize = standardize
         self.min_max = min_max
-        self.processing_parameters = processing_parameters
+        self.processing_parameters = copy.deepcopy(processing_parameters)
         self.dtype = dtype
         self.device = device
-        self.kwargs = copy.deepcopy(kwargs)
-        if self.standardize and self.min_max:
-            raise RuntimeError('Cannot both standardize and min-max scale')
-        self._dataset = None
-        self.max = None
-        self.min = None
+        self.kwargs = kwargs
+        
+        self.data = None
         self.mean = None
         self.std = None
-        # NOTE: the dataset will be initialized and
-        # designed to return numpy arrays,
-        # the statistics will be updated accordingly
+        self.min_vals = None
+        self.max_vals = None
+        
         self._setup_dataset()
-        # NOTE: reduce statistics
-        (  # yapf:disable
-            self.feature_list, self.max, self.min, self.mean, self.std
-        ) = reduce_csv_dataset_statistics(
-            self._dataset.datasets, self.feature_list, self.feature_ordering
-        )
-        # NOTE: recover sample and index mappings
-        self.sample_to_index_mapping = {}
-        self.index_to_sample_mapping = {}
-        for index in range(len(self._dataset)):
-            dataset_index, sample_index = self._dataset.get_index_pair(index)
-            dataset = self._dataset.datasets[dataset_index]
-            sample = dataset.index_to_sample_mapping[sample_index]
-            self.sample_to_index_mapping[sample] = index
-            self.index_to_sample_mapping[index] = sample
-        # NOTE: adapt feature list, mapping and function
-        self.feature_mapping = pd.Series(
-            OrderedDict(
-                [
-                    (feature, index)
-                    for index, feature in enumerate(self.feature_list)
-                ]
-            )
-        )
-        self.feature_fn = lambda df: df[self.feature_list]
-        self.number_of_features = len(self.feature_list)
-        # NOTE: define the transformation
-        self.transform_fn = lambda example: example
-        if self.standardize:
-            mean = self.processing_parameters.get('mean', self.mean)
-            std = self.processing_parameters.get('std', self.std)
-            self.transform_fn = lambda example: ((example - mean) / std)
-            self.processing = {
-                'processing': 'standardize',
-                'parameters': {
-                    'mean': mean,
-                    'std': std
-                }
-            }
-        elif self.min_max:
-            minimum = self.processing_parameters.get('min', self.min)
-            maximum = self.processing_parameters.get('max', self.max)
-            self.transform_fn = lambda example: (
-                (example - minimum) / float(maximum - minimum)
-            )
-            self.processing = {
-                'processing': 'min_max',
-                'parameters': {
-                    'min': minimum,
-                    'max': maximum
-                }
-            }
-        # apply preprocessing
         self._preprocess_dataset()
 
-    def _setup_dataset(self) -> None:
+    def _setup_dataset(self) ->None:
         """Setup the dataset."""
-        raise NotImplementedError
+        # Load all CSV files and concatenate them
+        dataframes = []
+        for filepath in self.filepaths:
+            df = pd.read_csv(filepath, **self.kwargs)
+            dataframes.append(df)
+        
+        # Concatenate all dataframes
+        self.data = pd.concat(dataframes, ignore_index=True)
+        
+        # Filter features if feature_list is provided
+        if self.feature_list is not None:
+            # Keep only columns that are in the feature list
+            available_features = [col for col in self.feature_list if col in self.data.columns]
+            self.data = self.data[available_features]
 
-    def _preprocess_dataset(self) -> None:
+    def _preprocess_dataset(self) ->None:
         """Preprocess the dataset."""
-        raise NotImplementedError
+        if self.data is None:
+            return
+            
+        # Convert to numpy for processing
+        data_values = self.data.values.astype(float)
+        
+        # Apply standardization if requested
+        if self.standardize:
+            if 'mean' in self.processing_parameters and 'std' in self.processing_parameters:
+                self.mean = self.processing_parameters['mean']
+                self.std = self.processing_parameters['std']
+            else:
+                self.mean = data_values.mean(axis=0)
+                self.std = data_values.std(axis=0)
+                # Avoid division by zero
+                self.std[self.std == 0] = 1.0
+            
+            data_values = (data_values - self.mean) / self.std
+        
+        # Apply min-max scaling if requested
+        if self.min_max:
+            if 'min' in self.processing_parameters and 'max' in self.processing_parameters:
+                self.min_vals = self.processing_parameters['min']
+                self.max_vals = self.processing_parameters['max']
+            else:
+                self.min_vals = data_values.min(axis=0)
+                self.max_vals = data_values.max(axis=0)
+                # Avoid division by zero
+                range_vals = self.max_vals - self.min_vals
+                range_vals[range_vals == 0] = 1.0
+                self.max_vals = self.min_vals + range_vals
+            
+            data_values = (data_values - self.min_vals) / (self.max_vals - self.min_vals)
+        
+        # Convert to torch tensor and move to device
+        self.data = torch.tensor(data_values, dtype=self.dtype, device=self.device)
 
-    def __len__(self) -> int:
-        "Total number of samples."
-        return len(self._dataset)
+    def __len__(self) ->int:
+        """Total number of samples."""
+        if self.data is None:
+            return 0
+        return self.data.shape[0]
 
-    def __getitem__(self, index: int) -> torch.tensor:
+    def __getitem__(self, index: int) ->torch.tensor:
         """
         Generates one sample of data.
 
@@ -151,6 +127,4 @@ class _TableDataset(Dataset):
             torch.tensor: a torch tensor of table values
                 for the current sample.
         """
-        return torch.tensor(
-            self._dataset[index], dtype=self.dtype, device=self.device
-        )
+        return self.data[index]

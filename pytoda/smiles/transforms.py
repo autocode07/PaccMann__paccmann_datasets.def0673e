@@ -98,7 +98,7 @@ class ToTensor(Transform):
         ).view(-1, 1).squeeze()
 
 
-class RemoveIsomery(Transform):
+class RemoveIsomery():
     """ Remove isomery (isotopic and chiral specifications) from SMILES """
 
     def __init__(self, bonddir=True, chirality=True) -> None:

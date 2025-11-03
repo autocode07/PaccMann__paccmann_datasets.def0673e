@@ -400,8 +400,7 @@ class AugmentTensor(Transform):
                 lenx = len(augmented_smiles)
             if padding:
                 pads = (
-                    [self.smiles_language.padding_index] *
-                    (seq_len - len(augmented_smiles))
+                    [self.smiles_language.padding_index] / (seq_len - len(augmented_smiles))
                 )
                 if right_padding:
                     augmented_smiles = augmented_smiles + pads

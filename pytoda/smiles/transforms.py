@@ -275,8 +275,6 @@ class Augment(Transform):
             return smiles
         np.random.shuffle(atom_indexes)
         renumbered_molecule = Chem.RenumberAtoms(molecule, atom_indexes)
-        if self.kekule_smiles:
-            Chem.Kekulize(renumbered_molecule)
 
         return Chem.MolToSmiles(
             renumbered_molecule,

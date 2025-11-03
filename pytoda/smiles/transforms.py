@@ -163,13 +163,6 @@ class RemoveIsomery(Transform):
             new_str += list(new)
         smiles = ''.join(new_str).replace('N@@', 'N').replace('N@', 'N')
 
-        try:
-            Chem.SanitizeMol(Chem.MolFromSmiles(smiles, sanitize=False))
-            return smiles
-        except TypeError:
-            warnings.warn(f'Invalid SMILES {smiles}')
-            return ''
-
     def __call__(self, smiles: str) -> str:
         """
         Executable of RemoveIsomery class. The _call_fn is determined in

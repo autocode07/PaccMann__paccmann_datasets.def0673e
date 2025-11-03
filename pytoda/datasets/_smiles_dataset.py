@@ -191,16 +191,3 @@ class _SMILESDataset(Dataset):
     def __len__(self) -> int:
         """Total number of samples."""
         return len(self._dataset)
-
-    def __getitem__(self, index: int) -> torch.tensor:
-        """
-        Generates one sample of data.
-
-        Args:
-            index (int): index of the sample to fetch.
-
-        Returns:
-            torch.tensor: a torch tensor of token indexes,
-                for the current sample.
-        """
-        return self.transform(self._dataset[index])

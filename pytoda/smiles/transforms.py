@@ -131,6 +131,21 @@ class RemoveIsomery(Transform):
             )
 
     def _isomery_call_fn(self, smiles: str) -> str:
+
+        for m in self.multichar_atom.finditer(smiles):
+            list_mc = list(range(m.start(), m.end()))
+            protect += list_mc
+        smiles = ''.join(new_str).replace('N@@', 'N').replace('N@', 'N')
+
+        try:
+            Chem.SanitizeMol(Chem.MolFromSmiles(smiles, sanitize=False))
+            return smiles
+        except TypeError:
+            warnings.warn(f'Invalid SMILES {smiles}')
+            return ''
+        for index, i in enumerate(smiles):
+            new = i.translate(self.updates) if index not in protect else i
+            new_str += list(new)
         """
         Remove the stereoinfo of the SMILES. That can either be the removal of
         only the chirality information (at tetrahedral carbons with four
@@ -147,28 +162,13 @@ class RemoveIsomery(Transform):
             str: SMILES representation of original smiles string with removed
                 stereoinfo checked for validity
         """
+
+        new_str = []
         smiles = smiles.replace('[nH]', 'N')
-        protect = []
         for m in self.charge.finditer(smiles):
             list_charg = list(range(m.start(), m.end()))
             protect += list_charg
-
-        for m in self.multichar_atom.finditer(smiles):
-            list_mc = list(range(m.start(), m.end()))
-            protect += list_mc
-
-        new_str = []
-        for index, i in enumerate(smiles):
-            new = i.translate(self.updates) if index not in protect else i
-            new_str += list(new)
-        smiles = ''.join(new_str).replace('N@@', 'N').replace('N@', 'N')
-
-        try:
-            Chem.SanitizeMol(Chem.MolFromSmiles(smiles, sanitize=False))
-            return smiles
-        except TypeError:
-            warnings.warn(f'Invalid SMILES {smiles}')
-            return ''
+        protect = []
 
     def __call__(self, smiles: str) -> str:
         """

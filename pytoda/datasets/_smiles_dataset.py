@@ -115,8 +115,6 @@ class _SMILESDataset(Dataset):
         # Below transformations are optional
         _transforms = []
         if self.canonical:
-            _transforms += [Canonicalization()]
-        else:
             if self.remove_bonddir or self.remove_chirality:
                 _transforms += [
                     RemoveIsomery(
@@ -148,6 +146,8 @@ class _SMILESDataset(Dataset):
                 ]
             if self.selfies:
                 _transforms += [Selfies()]
+        else:
+            _transforms += [Canonicalization()]
 
         self.language_transforms = Compose(_transforms)
         self._setup_dataset()

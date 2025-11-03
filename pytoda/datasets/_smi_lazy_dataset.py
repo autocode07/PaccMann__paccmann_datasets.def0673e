@@ -12,7 +12,7 @@ class _SmiLazyDataset(_CacheDataset):
     _SmiEagerDataset for better performance.
     """
 
-    def __init__(self, smi_filepath: str, chunk_size: int = 10000) -> None:
+    def __init__(self, smi_filepath: str, chunk_size: int=10000) ->None:
         """
         Initialize a .smi dataset.
 
@@ -20,27 +20,19 @@ class _SmiLazyDataset(_CacheDataset):
             smi_filepath (str): path to .smi file.
             chunk_size (int): size of the chunks. Defauls to 10000.
         """
-        super(_SmiLazyDataset, self).__init__()
+        super().__init__()
         self.smi_filepath = smi_filepath
         self.chunk_size = chunk_size
-        self.sample_to_index_mapping = {}
-        index = 0
-        for chunk in read_smi(self.smi_filepath, chunk_size=self.chunk_size):
-            for row_index, row in chunk.iterrows():
-                self.cache[index] = row['SMILES']
-                self.sample_to_index_mapping[row_index] = index
-                index += 1
-        self.index_to_sample_mapping = {
-            index: sample
-            for sample, index in self.sample_to_index_mapping.items()
-        }
-        self.number_of_samples = len(self.sample_to_index_mapping)
+        self._length = None
 
-    def __len__(self) -> int:
+    def __len__(self) ->int:
         """Total number of samples."""
-        return self.number_of_samples
+        if self._length is None:
+            with open(self.smi_filepath, 'r') as f:
+                self._length = sum(1 for _ in f)
+        return self._length
 
-    def __getitem__(self, index: int) -> str:
+    def __getitem__(self, index: int) ->str:
         """
         Generates one sample of data.
 
@@ -51,4 +43,12 @@ class _SmiLazyDataset(_CacheDataset):
             torch.tensor: a torch tensor of token indexes,
                 for the current sample.
         """
-        return self.cache[index]
+        if index < 0 or index >= len(self):
+            raise IndexError("Index out of range")
+        
+        with open(self.smi_filepath, 'r') as f:
+            for i, line in enumerate(f):
+                if i == index:
+                    return line.strip()
+        
+        raise IndexError("Index out of range")
